@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../core/di/injection.dart';
 import '../../core/services/biometric_auth_service.dart';
 import '../../domain/usecases/category/add_category.dart';
@@ -220,6 +221,12 @@ class _CategoryScreenContent extends StatelessWidget {
           ],
         ),
         body: BlocConsumer<CategoryCubit, CategoryState>(
+          // Issue #14/#18: Nach dem ersten Laden die Liste bei Reloads
+          // (Loading/Error) nicht neu aufbauen, damit die Scroll-Position
+          // erhalten bleibt und die Seite nicht nach oben springt.
+          buildWhen: (previous, current) =>
+              current is CategoryLoaded ||
+              (previous is! CategoryLoaded && previous is! CategoryError),
           listener: (context, state) {
           if (state is CategoryError) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -271,7 +278,9 @@ class _CategoryScreenContent extends StatelessWidget {
               );
             }
 
-            return ListView(
+            // Issue #15: Immer nur ein geöffnetes Swipe-Element
+            return SlidableAutoCloseBehavior(
+              child: ListView(
               children: [
                 // Unterkategorien
                 if (state.showSubcategories && subcategories.isNotEmpty) ...[
@@ -386,6 +395,7 @@ class _CategoryScreenContent extends StatelessWidget {
                     ),
                   ),
                   ...completedItems.map((item) => TodoItemTile(
+                        key: ValueKey('done_${item.id}'),
                         item: item,
                         onToggle: () => _handleToggle(context, item),
                         onIncrement: () => _handleIncrement(context, item),
@@ -396,6 +406,7 @@ class _CategoryScreenContent extends StatelessWidget {
                   const SizedBox(height: 16),
                 ],
               ],
+              ),
             );
           }
 
@@ -434,10 +445,13 @@ class _CategoryScreenContent extends StatelessWidget {
     final cubit = context.read<CategoryCubit>();
     cubit.removeItem(item.id!);
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    const undoDuration = Duration(seconds: 5);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(
       SnackBar(
         content: Text('${item.title} wurde gelöscht'),
-        duration: const Duration(seconds: 5),
+        duration: undoDuration,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: 'Rückgängig',
@@ -445,6 +459,14 @@ class _CategoryScreenContent extends StatelessWidget {
         ),
       ),
     );
+
+    // Issue #17: Neuere Flutter-Versionen blenden SnackBars mit Action nicht
+    // mehr automatisch aus. Daher nach Ablauf explizit schließen.
+    var isClosed = false;
+    controller.closed.then((_) => isClosed = true);
+    Future.delayed(undoDuration, () {
+      if (!isClosed) controller.close();
+    });
   }
 
   // Dialoge
