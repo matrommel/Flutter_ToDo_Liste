@@ -241,6 +241,7 @@ class CategoryCubit extends Cubit<CategoryState> {
         title: _lastDeletedItem!.title,
         count: _lastDeletedItem!.count,
         order: _lastDeletedItem!.order,
+        description: _lastDeletedItem!.description,
       );
       _lastDeletedItem = null;
       await loadItems(_currentCategoryId!);

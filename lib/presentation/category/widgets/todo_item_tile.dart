@@ -31,6 +31,8 @@ class TodoItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Slidable(
+      // Issue #15: gemeinsame Gruppe -> SlidableAutoCloseBehavior schließt andere
+      groupTag: 'todo_items',
       endActionPane: ActionPane(
         motion: const ScrollMotion(),
         extentRatio: 0.25,
@@ -208,8 +210,7 @@ class TodoItemTile extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Item löschen?'),
         content: Text(
-          'Möchtest du "${item.title}" wirklich löschen?\n\n'
-          'Diese Aktion kann nicht rückgängig gemacht werden.',
+          'Möchtest du "${item.title}" wirklich löschen?',
         ),
         actions: [
           TextButton(
@@ -219,15 +220,8 @@ class TodoItemTile extends StatelessWidget {
           FilledButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
+              // SnackBar mit Rückgängig-Option zeigt onDelete selbst
               onDelete();
-              
-              // Optional: Undo via SnackBar
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('${item.title} wurde gelöscht'),
-                  duration: const Duration(seconds: 3),
-                ),
-              );
             },
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
