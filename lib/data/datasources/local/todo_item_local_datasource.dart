@@ -2,6 +2,8 @@
 
 import 'package:matzo/data/models/todo_item_model.dart';
 import 'package:matzo/data/datasources/local/database_helper.dart';
+import 'package:matzo/data/datasources/local/sync_metadata.dart';
+import 'package:matzo/data/sync/sync_local_store.dart';
 import 'package:matzo/data/datasources/local/i_todo_item_local_datasource.dart';
 
 class TodoItemLocalDataSource implements ITodoItemLocalDataSource {
@@ -34,14 +36,14 @@ class TodoItemLocalDataSource implements ITodoItemLocalDataSource {
 
   Future<int> insertItem(TodoItemModel item) async {
     final db = await dbHelper.database;
-    return await db.insert('todo_items', item.toMap());
+    return await db.insert('todo_items', SyncMetadata.forInsert(item.toMap()));
   }
 
   Future<void> updateItem(TodoItemModel item) async {
     final db = await dbHelper.database;
     await db.update(
       'todo_items',
-      item.toMap(),
+      SyncMetadata.forUpdate(item.toMap()),
       where: 'id = ?',
       whereArgs: [item.id],
     );
@@ -49,11 +51,16 @@ class TodoItemLocalDataSource implements ITodoItemLocalDataSource {
 
   Future<void> deleteItem(int id) async {
     final db = await dbHelper.database;
-    await db.delete(
-      'todo_items',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      // Für Cloud-Listen Löschmarker setzen, damit der Sync es hochlädt
+      await SyncLocalStore.recordItemDeletion(
+          txn, id, SyncMetadata.clock().millisecondsSinceEpoch);
+      await txn.delete(
+        'todo_items',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
   }
 
   Future<void> toggleItemCompletion(int id) async {
@@ -90,7 +97,7 @@ class TodoItemLocalDataSource implements ITodoItemLocalDataSource {
 
     await db.update(
       'todo_items',
-      updateData,
+      SyncMetadata.forUpdate(updateData),
       where: 'id = ?',
       whereArgs: [id],
     );
@@ -100,7 +107,7 @@ class TodoItemLocalDataSource implements ITodoItemLocalDataSource {
     final db = await dbHelper.database;
     await db.update(
       'todo_items',
-      {'count': newCount},
+      SyncMetadata.forUpdate({'count': newCount}),
       where: 'id = ?',
       whereArgs: [id],
     );
@@ -110,7 +117,7 @@ class TodoItemLocalDataSource implements ITodoItemLocalDataSource {
     final db = await dbHelper.database;
     await db.update(
       'todo_items',
-      {'order_num': newOrder},
+      SyncMetadata.forUpdate({'order_num': newOrder}),
       where: 'id = ?',
       whereArgs: [id],
     );

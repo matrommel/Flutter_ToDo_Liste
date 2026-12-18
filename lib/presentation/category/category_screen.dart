@@ -17,6 +17,7 @@ import 'bloc/category_cubit.dart';
 import 'bloc/category_state.dart';
 import 'widgets/add_item_dialog.dart';
 import 'widgets/edit_item_dialog.dart';
+import '../widgets/remote_changes_listener.dart';
 import 'widgets/subcategory_tile.dart';
 import 'widgets/todo_item_tile.dart';
 
@@ -36,10 +37,14 @@ class CategoryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => getIt<CategoryCubit>()..loadItems(categoryId),
-      child: _CategoryScreenContent(
-        categoryId: categoryId,
-        categoryName: categoryName,
-        breadcrumbs: breadcrumbs,
+      child: RemoteChangesListener(
+        onChange: (context) =>
+            context.read<CategoryCubit>().loadItems(categoryId),
+        child: _CategoryScreenContent(
+          categoryId: categoryId,
+          categoryName: categoryName,
+          breadcrumbs: breadcrumbs,
+        ),
       ),
     );
   }

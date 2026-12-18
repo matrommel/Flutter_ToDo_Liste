@@ -2,6 +2,8 @@
 
 import 'package:matzo/data/models/category_model.dart';
 import 'package:matzo/data/datasources/local/database_helper.dart';
+import 'package:matzo/data/datasources/local/sync_metadata.dart';
+import 'package:matzo/data/sync/sync_local_store.dart';
 import 'package:matzo/data/datasources/local/i_category_local_datasource.dart';
 
 class CategoryLocalDataSource implements ICategoryLocalDataSource {
@@ -29,14 +31,14 @@ class CategoryLocalDataSource implements ICategoryLocalDataSource {
 
   Future<int> insertCategory(CategoryModel category) async {
     final db = await dbHelper.database;
-    return await db.insert('categories', category.toMap());
+    return await db.insert('categories', SyncMetadata.forInsert(category.toMap()));
   }
 
   Future<void> updateCategory(CategoryModel category) async {
     final db = await dbHelper.database;
     await db.update(
       'categories',
-      category.toMap(),
+      SyncMetadata.forUpdate(category.toMap()),
       where: 'id = ?',
       whereArgs: [category.id],
     );
@@ -44,11 +46,16 @@ class CategoryLocalDataSource implements ICategoryLocalDataSource {
 
   Future<void> deleteCategory(int id) async {
     final db = await dbHelper.database;
-    await db.delete(
-      'categories',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.transaction((txn) async {
+      // Für Cloud-Listen Löschmarker setzen, damit der Sync es hochlädt
+      await SyncLocalStore.recordCategoryDeletion(
+          txn, id, SyncMetadata.clock().millisecondsSinceEpoch);
+      await txn.delete(
+        'categories',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
   }
 
   // Zähle offene Items in einer Kategorie
@@ -68,7 +75,7 @@ class CategoryLocalDataSource implements ICategoryLocalDataSource {
     final db = await dbHelper.database;
     await db.update(
       'categories',
-      {'is_protected': isProtected ? 1 : 0},
+      SyncMetadata.forUpdate({'is_protected': isProtected ? 1 : 0}),
       where: 'id = ?',
       whereArgs: [categoryId],
     );

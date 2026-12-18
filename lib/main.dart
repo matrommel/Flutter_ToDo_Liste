@@ -12,6 +12,9 @@ void main() async {
 
   // Dependency Injection initialisieren
   await setupDependencies();
+
+  // Cloud-Sync starten (nur wenn konfiguriert und angemeldet aktiv)
+  startCloudSync();
   
   runApp(
     ChangeNotifierProvider(
