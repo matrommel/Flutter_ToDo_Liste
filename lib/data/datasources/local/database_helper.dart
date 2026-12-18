@@ -1,14 +1,23 @@
 // Data Layer - SQLite Datenbank Helper
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'package:uuid/uuid.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
-  static Database? _database;
+
+  /// Aktuelle Schema-Version der lokalen Datenbank.
+  static const int dbVersion = 8;
+
+  Database? _database;
 
   DatabaseHelper._init();
+
+  /// Nur für Tests: Helper mit bereits geöffneter Datenbank (z. B. In-Memory).
+  @visibleForTesting
+  DatabaseHelper.withDatabase(Database db) : _database = db;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -30,19 +39,19 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 7,
-      onCreate: _createDB,
-      onUpgrade: _onUpgrade,
-      onConfigure: _onConfigure,
+      version: dbVersion,
+      onCreate: createDB,
+      onUpgrade: onUpgrade,
+      onConfigure: onConfigure,
     );
   }
 
   // Foreign Keys aktivieren (nur für Mobile/Desktop)
-  Future _onConfigure(Database db) async {
+  static Future<void> onConfigure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
   }
 
-  Future _createDB(Database db, int version) async {
+  static Future<void> createDB(Database db, int version) async {
     // Kategorien Tabelle
     await db.execute('''
       CREATE TABLE categories (
@@ -53,6 +62,8 @@ class DatabaseHelper {
         icon_code INTEGER,
         is_protected INTEGER DEFAULT 0,
         parent_category_id INTEGER,
+        uuid TEXT,
+        updated_at INTEGER,
         FOREIGN KEY (parent_category_id) REFERENCES categories (id) ON DELETE CASCADE
       )
     ''');
@@ -71,6 +82,8 @@ class DatabaseHelper {
         completed_at INTEGER,
         description TEXT,
         links TEXT,
+        uuid TEXT,
+        updated_at INTEGER,
         FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
       )
     ''');
@@ -83,9 +96,11 @@ class DatabaseHelper {
     await db.execute('''
       CREATE INDEX idx_todo_items_is_completed ON todo_items(is_completed)
     ''');
+
+    await _createUuidIndexes(db);
   }
 
-  Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
+  static Future<void> onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await db.execute('ALTER TABLE categories ADD COLUMN icon_code INTEGER');
     }
@@ -110,6 +125,38 @@ class DatabaseHelper {
       // Neue Spalte für ursprüngliche Position vor dem Abhaken
       await db.execute('ALTER TABLE todo_items ADD COLUMN original_order INTEGER');
     }
+    if (oldVersion < 8) {
+      // Vorbereitung Cloud-Sync: global eindeutige ID + Änderungszeitpunkt
+      for (final table in ['categories', 'todo_items']) {
+        await db.execute('ALTER TABLE $table ADD COLUMN uuid TEXT');
+        await db.execute('ALTER TABLE $table ADD COLUMN updated_at INTEGER');
+        await _backfillSyncColumns(db, table);
+      }
+      await _createUuidIndexes(db);
+    }
+  }
+
+  /// Vergibt bestehenden Zeilen eine UUID; updated_at startet mit created_at.
+  static Future<void> _backfillSyncColumns(Database db, String table) async {
+    const uuid = Uuid();
+    final rows = await db.query(table, columns: ['id', 'created_at']);
+    final batch = db.batch();
+    for (final row in rows) {
+      batch.update(
+        table,
+        {'uuid': uuid.v4(), 'updated_at': row['created_at']},
+        where: 'id = ?',
+        whereArgs: [row['id']],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  static Future<void> _createUuidIndexes(Database db) async {
+    await db.execute(
+        'CREATE UNIQUE INDEX idx_categories_uuid ON categories(uuid)');
+    await db.execute(
+        'CREATE UNIQUE INDEX idx_todo_items_uuid ON todo_items(uuid)');
   }
 
   Future close() async {

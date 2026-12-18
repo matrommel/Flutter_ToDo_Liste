@@ -39,6 +39,7 @@ dependencies:
   
   # Utilities
   intl: ^0.18.1
+  uuid: ^4.5.1
 
   # File Handling & Export/Import
   file_picker: ^8.0.0
@@ -57,6 +58,7 @@ dev_dependencies:
   mockito: ^5.4.4
   build_runner: ^2.4.6
   bloc_test: ^9.1.5
+  sqflite_common_ffi: ^2.3.3
 
   # Code Coverage
   coverage: ^1.7.0
