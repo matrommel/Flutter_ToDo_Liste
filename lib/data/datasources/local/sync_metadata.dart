@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 /// - `uuid`: global eindeutige ID, wird nur beim Einfügen vergeben und danach
 ///   nie überschrieben (Update-Maps enthalten kein `uuid`).
 /// - `updated_at`: Zeitpunkt der letzten lokalen Änderung (ms seit Epoch).
+/// - `sync_dirty`: 1 = lokale Änderung, die noch nicht hochgeladen wurde.
 class SyncMetadata {
   static const Uuid _uuid = Uuid();
 
@@ -18,12 +19,14 @@ class SyncMetadata {
       ...values,
       'uuid': _uuid.v4(),
       'updated_at': clock().millisecondsSinceEpoch,
+      'sync_dirty': 1,
     };
   }
 
   static Map<String, dynamic> forUpdate(Map<String, dynamic> values) {
     final map = Map<String, dynamic>.from(values)..remove('uuid');
     map['updated_at'] = clock().millisecondsSinceEpoch;
+    map['sync_dirty'] = 1;
     return map;
   }
 }

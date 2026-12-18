@@ -4,7 +4,15 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:get_it/get_it.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'package:matzo/core/config/supabase_config.dart';
+import 'package:matzo/core/services/cloud_auth_service.dart';
 import 'package:matzo/core/services/file_storage_service.dart';
+import 'package:matzo/core/services/secure_session_storage.dart';
+import 'package:matzo/data/datasources/remote/sync_remote_datasource.dart';
+import 'package:matzo/data/sync/cloud_sync_controller.dart';
+import 'package:matzo/data/sync/sync_local_store.dart';
+import 'package:matzo/data/sync/sync_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:matzo/data/datasources/local/i_category_local_datasource.dart';
 import 'package:matzo/data/datasources/local/i_todo_item_local_datasource.dart';
 import 'package:matzo/data/datasources/local/category_local_datasource.dart';
@@ -149,4 +157,44 @@ Future<void> setupDependencies() async {
   getIt.registerLazySingleton<IFileStorageService>(
     () => FileStorageService(),
   );
+
+  // ============ Cloud-Sync (optional) ============
+  if (SupabaseConfig.isEnabled) {
+    await Supabase.initialize(
+      url: SupabaseConfig.url,
+      publishableKey: SupabaseConfig.publishableKey,
+      authOptions: const FlutterAuthClientOptions(
+        localStorage: SecureSessionStorage(),
+        detectSessionInUri: false,
+      ),
+    );
+    final client = Supabase.instance.client;
+    getIt.registerLazySingleton<ICloudAuthService>(
+      () => SupabaseCloudAuthService(client.auth),
+    );
+    getIt.registerLazySingleton(
+      () => SyncLocalStore(() => getIt<DatabaseHelper>().database),
+    );
+    getIt.registerLazySingleton(
+      () => SyncService(
+        local: getIt(),
+        remote: SupabaseSyncRemoteDataSource(client),
+        isSignedIn: () => getIt<ICloudAuthService>().isSignedIn,
+      ),
+    );
+    getIt.registerLazySingleton(
+      () => CloudSyncController(auth: getIt(), sync: getIt(), local: getIt())
+        ..start(),
+    );
+  }
 }
+
+/// Startet den Cloud-Sync, falls konfiguriert.
+void startCloudSync() {
+  if (getIt.isRegistered<CloudSyncController>()) getIt<CloudSyncController>();
+}
+
+/// Controller für den Cloud-Sync, oder null wenn nicht konfiguriert.
+CloudSyncController? get cloudSync => getIt.isRegistered<CloudSyncController>()
+    ? getIt<CloudSyncController>()
+    : null;

@@ -2,6 +2,8 @@
     <!-- Biometric Permissions -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <!-- Cloud-Sync (Supabase) -->
+    <uses-permission android:name="android.permission.INTERNET" />
     
     <application
         android:label="matzo"

@@ -7,6 +7,7 @@ import '../../domain/usecases/category/update_category_protection.dart';
 import '../../core/di/injection.dart';
 import '../home/widgets/biometric_protection_dialog.dart';
 import 'edit_category_dialog.dart';
+import 'cloud_list_button.dart';
 
 class CategoryOptionsDialog {
   static void show(
@@ -21,7 +22,7 @@ class CategoryOptionsDialog {
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             maxWidth: 400,
-            maxHeight: 400,
+            maxHeight: 480,
           ),
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -72,6 +73,17 @@ class CategoryOptionsDialog {
                       ),
                     ),
                     const SizedBox(height: 12),
+
+                    // Cloud-Sync (nur Top-Level, nur wenn konfiguriert)
+                    if (!isSubcategory && cloudSync != null) ...[
+                      CloudListButton(
+                        category: category,
+                        dialogContext: dialogContext,
+                        parentContext: context,
+                        onUpdate: onUpdate,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     // Bearbeiten
                     FilledButton.icon(

@@ -8,6 +8,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../domain/repositories/data_transfer_repository.dart';
 import 'bloc/settings_cubit.dart';
 import 'bloc/settings_state.dart';
+import 'widgets/cloud_sync_section.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -103,6 +104,13 @@ class _SettingsScreenContent extends StatelessWidget {
                   onTap: () => _showImportOptionsDialog(context),
                 ),
                 const Divider(),
+
+                // Cloud-Sync (nur wenn Supabase konfiguriert ist)
+                if (cloudSync != null) ...[
+                  _buildSectionHeader(context, '☁️ Cloud-Sync'),
+                  const CloudSyncSection(),
+                  const Divider(),
+                ],
 
                 // Design Section
                 _buildSectionHeader(context, '🎨 Design'),

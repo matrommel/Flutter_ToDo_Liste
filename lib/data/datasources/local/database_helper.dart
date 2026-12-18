@@ -9,7 +9,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
 
   /// Aktuelle Schema-Version der lokalen Datenbank.
-  static const int dbVersion = 8;
+  static const int dbVersion = 9;
 
   Database? _database;
 
@@ -64,6 +64,8 @@ class DatabaseHelper {
         parent_category_id INTEGER,
         uuid TEXT,
         updated_at INTEGER,
+        cloud_sync INTEGER DEFAULT 0,
+        sync_dirty INTEGER DEFAULT 0,
         FOREIGN KEY (parent_category_id) REFERENCES categories (id) ON DELETE CASCADE
       )
     ''');
@@ -84,6 +86,7 @@ class DatabaseHelper {
         links TEXT,
         uuid TEXT,
         updated_at INTEGER,
+        sync_dirty INTEGER DEFAULT 0,
         FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE
       )
     ''');
@@ -98,6 +101,7 @@ class DatabaseHelper {
     ''');
 
     await _createUuidIndexes(db);
+    await _createSyncTables(db);
   }
 
   static Future<void> onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -134,6 +138,30 @@ class DatabaseHelper {
       }
       await _createUuidIndexes(db);
     }
+    if (oldVersion < 9) {
+      // Cloud-Sync: Opt-in pro Top-Level-Kategorie + Änderungsmarker
+      await db.execute('ALTER TABLE categories ADD COLUMN cloud_sync INTEGER DEFAULT 0');
+      await db.execute('ALTER TABLE categories ADD COLUMN sync_dirty INTEGER DEFAULT 0');
+      await db.execute('ALTER TABLE todo_items ADD COLUMN sync_dirty INTEGER DEFAULT 0');
+      await _createSyncTables(db);
+    }
+  }
+
+  /// Löschmarker (für Sync) und Sync-Status (z. B. Pull-Zeitstempel).
+  static Future<void> _createSyncTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE sync_tombstones (
+        uuid TEXT PRIMARY KEY,
+        entity TEXT NOT NULL,
+        deleted_at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE sync_state (
+        key TEXT PRIMARY KEY,
+        value TEXT
+      )
+    ''');
   }
 
   /// Vergibt bestehenden Zeilen eine UUID; updated_at startet mit created_at.

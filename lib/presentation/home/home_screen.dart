@@ -11,6 +11,7 @@ import '../../domain/usecases/category/get_recursive_total_item_count.dart';
 import '../category/category_screen.dart';
 import '../settings/settings_screen.dart';
 import '../widgets/category_options_dialog.dart';
+import '../widgets/remote_changes_listener.dart';
 import 'bloc/home_cubit.dart';
 import 'bloc/home_state.dart';
 import 'widgets/category_card.dart';
@@ -22,7 +23,10 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => getIt<HomeCubit>()..loadCategories(),
-      child: const _HomeScreenContent(),
+      child: RemoteChangesListener(
+        onChange: (context) => context.read<HomeCubit>().loadCategories(),
+        child: const _HomeScreenContent(),
+      ),
     );
   }
 }

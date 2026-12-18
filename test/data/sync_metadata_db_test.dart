@@ -114,7 +114,7 @@ void main() {
     });
   });
 
-  group('Migration v7 -> v8', () {
+  group('Migration v7 -> aktuell', () {
     test('bestehende Zeilen erhalten UUID und updated_at = created_at',
         () async {
       const path = inMemoryDatabasePath;
@@ -143,8 +143,8 @@ void main() {
       await old.insert('todo_items',
           {'category_id': 1, 'title': 'x', 'created_at': 300});
 
-      // Gleiche Verbindung auf v8 heben
-      await DatabaseHelper.onUpgrade(old, 7, 8);
+      // Gleiche Verbindung auf aktuelle Version heben
+      await DatabaseHelper.onUpgrade(old, 7, DatabaseHelper.dbVersion);
 
       final cats = await old.query('categories', orderBy: 'id');
       expect(cats.map((r) => r['updated_at']), [100, 200]);
@@ -162,6 +162,10 @@ void main() {
             where: 'id = ?', whereArgs: [cats[1]['id']]),
         throwsA(isA<DatabaseException>()),
       );
+      // v9: Sync-Spalten und -Tabellen vorhanden
+      expect((await old.query('categories')).first['cloud_sync'], 0);
+      expect(await old.query('sync_tombstones'), isEmpty);
+      expect(await old.query('sync_state'), isEmpty);
       await old.close();
     });
   });
